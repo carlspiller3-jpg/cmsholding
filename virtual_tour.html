@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Spiller Residence - Virtual Tour</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #0a0a0c;
+            color: #f3f3f5;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+        
+        /* Glassmorphic Sidebar */
+        .sidebar {
+            width: 320px;
+            background: rgba(18, 18, 22, 0.85);
+            backdrop-filter: blur(16px);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            z-index: 10;
+            flex-shrink: 0;
+            box-shadow: 10px 0 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        .header {
+            margin-bottom: 32px;
+        }
+        .header h1 {
+            font-size: 22px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            color: #d4af37; /* Gold */
+            text-transform: uppercase;
+        }
+        .header p {
+            font-size: 12px;
+            color: #8e8e93;
+            margin-top: 4px;
+        }
+
+        .room-list {
+            list-style: none;
+            overflow-y: auto;
+            flex-grow: 1;
+            padding-right: 4px;
+        }
+        .room-list::-webkit-scrollbar {
+            width: 4px;
+        }
+        .room-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+
+        .room-item {
+            padding: 14px 16px;
+            margin-bottom: 8px;
+            border-radius: 12px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .room-item:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(212, 175, 55, 0.3);
+            transform: translateX(4px);
+        }
+        .room-item.active {
+            background: rgba(212, 175, 55, 0.15);
+            border-color: #d4af37;
+        }
+        .room-name {
+            font-size: 14px;
+            font-weight: 400;
+        }
+        .room-item.active .room-name {
+            font-weight: 600;
+            color: #e5c158;
+        }
+        
+        .indicator {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+        .room-item.active .indicator {
+            background: #d4af37;
+            box-shadow: 0 0 10px #d4af37;
+        }
+
+        /* Controls Panel */
+        .controls {
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+        button {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #fff;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            flex: 1;
+        }
+        button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+        button.active-btn {
+            background: #d4af37;
+            color: #0a0a0c;
+            border-color: #d4af37;
+        }
+        button.active-btn:hover {
+            background: #e5c158;
+        }
+
+        /* Main Viewport */
+        .viewport {
+            flex-grow: 1;
+            position: relative;
+            background: #000;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .slide-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            transition: opacity 1.5s ease-in-out;
+            pointer-events: none;
+        }
+        .slide-container.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .slide-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scale(1.0);
+            transition: transform 10s linear;
+        }
+        
+        /* Live Ken Burns Moving Effect */
+        .slide-container.active .slide-img {
+            transform: scale(1.08) translate(-1%, -0.5%);
+        }
+
+        /* Overlay Details */
+        .overlay-details {
+            position: absolute;
+            bottom: 40px;
+            left: 40px;
+            background: rgba(10, 10, 12, 0.7);
+            backdrop-filter: blur(12px);
+            padding: 24px 32px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            max-width: 450px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+            transform: translateY(20px);
+            opacity: 0;
+            transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.5s;
+        }
+        .slide-container.active .overlay-details {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .overlay-details h2 {
+            font-size: 20px;
+            margin-bottom: 8px;
+            color: #e5c158;
+            font-weight: 600;
+        }
+        .overlay-details p {
+            font-size: 13px;
+            color: #d1d1d6;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="header">
+            <h1>The Spiller Residence</h1>
+            <p>Interactive Virtual Home Tour</p>
+        </div>
+        
+        <ul class="room-list" id="roomList">
+            <!-- Room items will be injected by JS -->
+        </ul>
+        
+        <div class="controls">
+            <button id="playPauseBtn" class="active-btn">⏸ Auto-Tour Active</button>
+            <div class="btn-group">
+                <button id="prevBtn">◀ Prev</button>
+                <button id="nextBtn">Next ▶</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="viewport" id="viewport">
+        <!-- Slides will be injected by JS -->
+    </div>
+
+    <script>
+        const rooms = [
+            {
+                name: "Entrance Hallway",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_entrance_hall_1783446696400.jpg",
+                desc: "Double-height ceilings, floating oak stairs, and polished grey stone tiles. A clean, bright entry welcoming family and guests."
+            },
+            {
+                name: "Living Room / Lounge",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_living_room_side_by_side_1783446595635.jpg",
+                desc: "Soft neutral textiles, floor-to-ceiling windows, and a modern side-by-side TV and linear fireplace setup. Clean and logo-free for relaxation."
+            },
+            {
+                name: "Kitchen & Dining",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_kitchen_unified_1783447100491.jpg",
+                desc: "Unified layout featuring a massive white marble waterfall island with bar stools and a contiguous dining table. Logo is strictly kept on personal prep accessories."
+            },
+            {
+                name: "Master Bedroom",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_bedroom_ensuite_1783282561772.jpg",
+                desc: "Hotel-grade master suite with warm neutral linens and a full view of the attached en suite bathroom via a clean glass partition wall."
+            },
+            {
+                name: "Master En Suite",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_master_bathroom_1783447057102.jpg",
+                desc: "Top-tier luxury en suite. Features a glass walk-in shower with a massive rectangular ceiling rainfall head and floating double marble vanity sinks."
+            },
+            {
+                name: "Bedroom 2 (Guest)",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_guest_bedroom_1783282793818.jpg",
+                desc: "Quiet luxury guest suite with a cozy double bed, soft textures, and its own private en suite bathroom access."
+            },
+            {
+                name: "Bedroom 3 (Daughter - 13)",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_bedroom_13yo_1783447068924.jpg",
+                desc: "Teen styling for your 13-year-old daughter. Includes a cozy double bed and a dedicated study workstation desk with storage shelving."
+            },
+            {
+                name: "Bedroom 4 (Daughter - 11)",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_bedroom_11yo_1783447079775.jpg",
+                desc: "Pre-teen styling for your 11-year-old daughter. Features cozy decor and a custom built-in workstation desk for writing and study."
+            },
+            {
+                name: "Home Spa (Jacuzzi)",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_home_spa_interior_1783282482591.jpg",
+                desc: "Luxury wellness zone. A stone-tiled Jacuzzi pool sits adjacent to the spa rooms, featuring a custom backlit gold monogram on the slate wall."
+            },
+            {
+                name: "The Sauna",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_sauna_1783446676916.jpg",
+                desc: "Traditional Finnish wooden sauna. Tiered wooden benches, clean stones, and soft indirect lighting for a hot, dry relax."
+            },
+            {
+                name: "The Steam Room",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_steam_room_1783446686939.jpg",
+                desc: "High-grade spa steam room. Encased in dark marble tiling, featuring warm ambient mist and clean vertical LED lighting strips."
+            },
+            {
+                name: "Gaming & VR Lounge",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_gaming_room_1783282627260.jpg",
+                desc: "Modern tech cave featuring a PS5, dual OLED screens, low-slung gaming loungers, and a designated VR boundary floor zone."
+            },
+            {
+                name: "Cinema Room",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_cinema_fixed_1783446189213.jpg",
+                desc: "Private screening room scaled perfectly with exactly two rows of four plush loungers (8 seats total) facing the main screen."
+            },
+            {
+                name: "Home Gym",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_watson_gym_1783282750237.jpg",
+                desc: "Elite strength room fitted with custom Watson Gym equipment, including steel dumbbells with custom monogrammed gold end caps."
+            },
+            {
+                name: "The Garage",
+                img: "file:///C:/Users/carls/.gemini/antigravity/brain/5b16279d-f40a-4c67-80f2-86e443ea8fb2/spiller_home_garage_realistic_1783447251799.jpg",
+                desc: "Modern residential 3-car garage with standard 9-foot ceiling height. Houses the Porsche Taycan, Mustang, and Rolls-Royce Ghost side-by-side, with the Ranger Raptor outside."
+            }
+        ];
+
+        let currentIndex = 0;
+        let isAutoPlaying = true;
+        let playInterval;
+
+        const roomList = document.getElementById('roomList');
+        const viewport = document.getElementById('viewport');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+
+        // Setup DOM elements
+        rooms.forEach((room, index) => {
+            // Sidebar item
+            const li = document.createElement('li');
+            li.className = `room-item ${index === 0 ? 'active' : ''}`;
+            li.innerHTML = `
+                <span class="room-name">${room.name}</span>
+                <span class="indicator"></span>
+            `;
+            li.addEventListener('click', () => {
+                goToSlide(index);
+                pauseAutoPlay();
+            });
+            roomList.appendChild(li);
+
+            // Viewport slide
+            const slide = document.createElement('div');
+            slide.className = `slide-container ${index === 0 ? 'active' : ''}`;
+            slide.innerHTML = `
+                <img src="${room.img}" class="slide-img" alt="${room.name}">
+                <div class="overlay-details">
+                    <h2>${room.name}</h2>
+                    <p>${room.desc}</p>
+                </div>
+            `;
+            viewport.appendChild(slide);
+        });
+
+        function goToSlide(index) {
+            // Remove active classes
+            document.querySelectorAll('.room-item').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.slide-container').forEach(el => el.classList.remove('active'));
+
+            // Set new active slide
+            currentIndex = index;
+            document.querySelectorAll('.room-item')[currentIndex].classList.add('active');
+            
+            // Short delay to reset Ken Burns animation before showing next slide
+            const activeSlide = document.querySelectorAll('.slide-container')[currentIndex];
+            const activeImg = activeSlide.querySelector('.slide-img');
+            activeImg.style.transform = 'scale(1.0)';
+            
+            activeSlide.classList.add('active');
+            
+            // Trigger scroll on sidebar to keep active item in view
+            document.querySelectorAll('.room-item')[currentIndex].scrollIntoView({
+                behavior: 'smooth',
+                block: 'nearest'
+            });
+        }
+
+        function playAutoPlay() {
+            isAutoPlaying = true;
+            playPauseBtn.textContent = '⏸ Auto-Tour Active';
+            playPauseBtn.classList.add('active-btn');
+            
+            clearInterval(playInterval);
+            playInterval = setInterval(() => {
+                let nextIdx = (currentIndex + 1) % rooms.length;
+                goToSlide(nextIdx);
+            }, 6000); // 6 seconds per room to enjoy the panned image
+        }
+
+        function pauseAutoPlay() {
+            isAutoPlaying = false;
+            playPauseBtn.textContent = '▶ Start Auto-Tour';
+            playPauseBtn.classList.remove('active-btn');
+            clearInterval(playInterval);
+        }
+
+        playPauseBtn.addEventListener('click', () => {
+            if (isAutoPlaying) {
+                pauseAutoPlay();
+            } else {
+                playAutoPlay();
+            }
+        });
+
+        prevBtn.addEventListener('click', () => {
+            let prevIdx = currentIndex - 1 < 0 ? rooms.length - 1 : currentIndex - 1;
+            goToSlide(prevIdx);
+            pauseAutoPlay();
+        });
+
+        nextBtn.addEventListener('click', () => {
+            let nextIdx = (currentIndex + 1) % rooms.length;
+            goToSlide(nextIdx);
+            pauseAutoPlay();
+        });
+
+        // Initialize autoplay
+        playAutoPlay();
+    </script>
+</body>
+</html>
